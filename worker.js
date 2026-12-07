@@ -316,6 +316,9 @@ async function fetchFinlex(path, query, accept) {
 // ─────────────────────────────────────────────────────────────
 
 const INDEX = {
+  kuopio: {
+    dyn: '?dyn=meeting_handlers | ?dyn=meetings&dynid=<toimielin> | ?dyn=meeting&dynid=<kokous> | ?dyn=rss/meetingitems&show=100 | ?dyn=rss/meetings&show=30 — Kuopion Dynasty, HTML/syöte sellaisenaan, välimuisti 15 min',
+  },
   us: {
     dod: '?dod=FY2027/FY2027_c1.pdf   — DoD Comptroller budjettiasiakirja (PDF/XLSX), polkurajattu',
     usa: '?usa=search/spending_by_category/country/ (POST JSON) tai ?usa=references/… (GET) — USAspending v2',
@@ -344,7 +347,7 @@ const INDEX = {
         + 'FRBRauthor on eduskunta myös asetuksille — älä käytä; lue finlex:typeStatute.'
   },
   votes: '?votes=HE 51/2026   — täysistuntoäänestykset. HTTP 404 = ei tietuetta (hyväksytty ilman äänestystä, kesken tai tunnusta ei ole) — EI hylätty',
-  cache: 'säädös-XML 30 vrk, äänestykset 6 h, Finlex-listaukset 1 h; vain 200-vastaukset. Otsake X-Cache: HIT|MISS'
+  cache: 'säädös-XML 30 vrk, äänestykset 6 h, Finlex-listaukset 1 h, Dynasty 15 min; vain 200-vastaukset. Otsake X-Cache: HIT|MISS'
 };
 
 // ── Välimuisti (lisätty 2026-09-29) ─────────────────────────────
@@ -359,6 +362,7 @@ function cacheTtl(p) {
   if (fx && /^akn\/fi\/act\/statute\/\d{4}\/\d+\//.test(fx)) return 30 * 86400;
   if (fx && /\/list(\?|$)/.test(fx)) return 3600;
   if (p.get('votes')) return 6 * 3600;
+  if (p.get('dyn')) return 900;   // Dynasty: esityslista voi vaihtua pöytäkirjaksi minä hetkenä tahansa
   if (p.get('dod')) return 30 * 86400;
   if (p.get('gov') && /doria\.fi\/bitstream\//.test(p.get('gov'))) return 30 * 86400;
   if (p.get('gov')) return 3600;
@@ -451,6 +455,34 @@ async function handle(req) {
         return new Response(await r.arrayBuffer(), { status: r.status, headers: { ...CORS,
           'Content-Type': r.headers.get('content-type') || 'application/json', 'X-Upstream': url,
           'X-Upstream-Status': String(r.status), 'X-Source': 'Fintraffic / digitraffic.fi, CC BY 4.0' } });
+      }
+
+      // ── Kuopion kaupungin kokousjärjestelmä Dynasty (lisätty 2026-12-07, ACI TIKKA) ──
+      // ?dyn=meeting_handlers                 toimielimet + viimeisin kokous (HTML)
+      // ?dyn=meetings&dynid=2                 toimielimen kokoukset (HTML)
+      // ?dyn=meeting&dynid=2026808            yksi kokous: asialista (HTML)
+      // ?dyn=rss/meetingitems&show=100        uusimmat kokousasiat (syöte)
+      // ?dyn=rss/meetings&show=30             uusimmat kokoukset (syöte)
+      // Syy: työtila ei yllä kuopio.oncloudos.comiin (CONNECT 403), joten TIKKAn
+      // jäsentimiä ei voi muuten testata oikeaa sivua vastaan. Vastaus sellaisenaan;
+      // jäsennys on kutsujan vastuulla. Isäntä kiinteä, sivut sallilistalla, id:t numeerisia.
+      const dyn = p.get('dyn');
+      if (dyn) {
+        const pages = ['meeting_handlers', 'meetings', 'meeting', 'rss/meetingitems', 'rss/meetings'];
+        if (!pages.includes(dyn)) throw new Error(`?dyn: vain ${pages.join(', ')}`);
+        const id = p.get('dynid') || '';
+        const show = p.get('show') || '';
+        if (!/^\d{0,10}$/.test(id) || !/^\d{0,3}$/.test(show)) throw new Error('?dyn: dynid ja show numeerisia');
+        if ((dyn === 'meetings' || dyn === 'meeting') && !id) throw new Error(`?dyn=${dyn} vaatii dynid=<numero>`);
+        // Kirjaimellinen kysely (ei URLSearchParams): rss/-sivun kauttaviiva pysyy koodaamattomana kuten
+        // Dynastyn omissa linkeissä. Kaikki arvot on tarkistettu sallilistaa ja numeroita vasten yllä.
+        const url = 'https://kuopio.oncloudos.com/cgi/DREQUEST.PHP?page=' + dyn
+          + (dyn.startsWith('rss/') ? (show ? '&show=' + show : '') : '&id=' + id);
+        const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (ACI-policy-proxy/1.0)',
+          Accept: 'text/html,application/rss+xml,application/xml,*/*', 'Accept-Language': 'fi' } });
+        return new Response(await r.arrayBuffer(), { status: r.status, headers: { ...CORS,
+          'Content-Type': r.headers.get('content-type') || 'text/html', 'X-Upstream': url,
+          'X-Upstream-Status': String(r.status), 'X-Source': 'Kuopion kaupunki, Dynasty tietopalvelu' } });
       }
 
       const dod = p.get('dod');
