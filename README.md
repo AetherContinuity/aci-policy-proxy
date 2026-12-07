@@ -34,6 +34,7 @@ which are events and law respectively.
     GET  ?edkpath=kansanedustajat/1297            one MP's record (passthrough)
     GET  ?dyn=meeting_handlers                    Kuopio: organs + latest meeting (HTML)
     GET  ?dyn=meeting&dynid=2026808               Kuopio: one meeting (HTML)
+    GET  ?dyn=meetingitem&dynid=2026737-6         Kuopio: one agenda item, text and decision (HTML)
     GET  ?dyn=rss/meetingitems&show=100           Kuopio: newest agenda items (feed)
 
 No args returns the route index.
@@ -42,8 +43,9 @@ No args returns the route index.
 
 Passthrough to the City of Kuopio meeting system for ACI TIKKA's local
 observation. Host is fixed; `dyn` must be one of `meeting_handlers`,
-`meetings`, `meeting`, `rss/meetingitems`, `rss/meetings`; `dynid` and
-`show` must be numeric. `meetings` and `meeting` require `dynid` (Dynasty's
+`meetings`, `meeting`, `meetingitem`, `rss/meetingitems`, `rss/meetings`;
+`dynid` must be numeric (`meetingitem`: `<meeting>-<item>`, e.g. `2026737-6`)
+and `show` numeric. `meetings` and `meeting` require `dynid` (Dynasty's
 own `id`, renamed so it cannot collide with other routes). Body is returned
 unchanged with `X-Upstream` and `X-Upstream-Status`; parsing is the caller's
 job. Cached 15 min. Reason: the Claude workspace cannot reach

@@ -317,7 +317,7 @@ async function fetchFinlex(path, query, accept) {
 
 const INDEX = {
   kuopio: {
-    dyn: '?dyn=meeting_handlers | ?dyn=meetings&dynid=<toimielin> | ?dyn=meeting&dynid=<kokous> | ?dyn=rss/meetingitems&show=100 | ?dyn=rss/meetings&show=30 — Kuopion Dynasty, HTML/syöte sellaisenaan, välimuisti 15 min',
+    dyn: '?dyn=meeting_handlers | ?dyn=meetings&dynid=<toimielin> | ?dyn=meeting&dynid=<kokous> | ?dyn=meetingitem&dynid=<kokous>-<asia> | ?dyn=rss/meetingitems&show=100 | ?dyn=rss/meetings&show=30 — Kuopion Dynasty, HTML/syöte sellaisenaan, välimuisti 15 min',
   },
   us: {
     dod: '?dod=FY2027/FY2027_c1.pdf   — DoD Comptroller budjettiasiakirja (PDF/XLSX), polkurajattu',
@@ -461,6 +461,7 @@ async function handle(req) {
       // ?dyn=meeting_handlers                 toimielimet + viimeisin kokous (HTML)
       // ?dyn=meetings&dynid=2                 toimielimen kokoukset (HTML)
       // ?dyn=meeting&dynid=2026808            yksi kokous: asialista (HTML)
+      // ?dyn=meetingitem&dynid=2026737-6      yksi asia: esittely ja päätös (HTML)
       // ?dyn=rss/meetingitems&show=100        uusimmat kokousasiat (syöte)
       // ?dyn=rss/meetings&show=30             uusimmat kokoukset (syöte)
       // Syy: työtila ei yllä kuopio.oncloudos.comiin (CONNECT 403), joten TIKKAn
@@ -468,11 +469,13 @@ async function handle(req) {
       // jäsennys on kutsujan vastuulla. Isäntä kiinteä, sivut sallilistalla, id:t numeerisia.
       const dyn = p.get('dyn');
       if (dyn) {
-        const pages = ['meeting_handlers', 'meetings', 'meeting', 'rss/meetingitems', 'rss/meetings'];
+        const pages = ['meeting_handlers', 'meetings', 'meeting', 'meetingitem', 'rss/meetingitems', 'rss/meetings'];
         if (!pages.includes(dyn)) throw new Error(`?dyn: vain ${pages.join(', ')}`);
         const id = p.get('dynid') || '';
         const show = p.get('show') || '';
-        if (!/^\d{0,10}$/.test(id) || !/^\d{0,3}$/.test(show)) throw new Error('?dyn: dynid ja show numeerisia');
+        // meetingitem: <kokous>-<pykälä>, esim. 2026737-6 (kokousasiasyötteen ja kokoussivun linkit).
+        const idOk = dyn === 'meetingitem' ? /^\d{1,10}-\d{1,4}$/.test(id) : /^\d{0,10}$/.test(id);
+        if (!idOk || !/^\d{0,3}$/.test(show)) throw new Error('?dyn: dynid numeerinen (meetingitem: <kokous>-<asia>), show numeerinen');
         if ((dyn === 'meetings' || dyn === 'meeting') && !id) throw new Error(`?dyn=${dyn} vaatii dynid=<numero>`);
         // Kirjaimellinen kysely (ei URLSearchParams): rss/-sivun kauttaviiva pysyy koodaamattomana kuten
         // Dynastyn omissa linkeissä. Kaikki arvot on tarkistettu sallilistaa ja numeroita vasten yllä.
