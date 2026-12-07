@@ -12,6 +12,7 @@ not reachable from sandboxed tooling, and two of them need request shapes
 | Valtioneuvoston Hankeikkuna | `api.hankeikkuna.fi/api/v2` | self-reported process data |
 | Eduskunta | `api.eduskunta.fi/api/v1` | events — dates authoritative |
 | Finlex | `opendata.finlex.fi/finlex/avoindata/v1` | authoritative |
+| Kuopion kaupunki, Dynasty | `kuopio.oncloudos.com/cgi/DREQUEST.PHP` | events — meeting dates and minutes authoritative; agendas are proposals |
 
 **Read this before using the data.** Hankeikkuna milestones and schedules
 are what a ministry reports about its own work, not measurements. Cross-check
@@ -31,8 +32,24 @@ which are events and law respectively.
     GET  ?fx=akn/fi/act/statute/list?format=json&limit=10&startYear=2026&page=2
     GET  ?votes=HE 51/2026                        täysistuntoäänestykset
     GET  ?edkpath=kansanedustajat/1297            one MP's record (passthrough)
+    GET  ?dyn=meeting_handlers                    Kuopio: organs + latest meeting (HTML)
+    GET  ?dyn=meeting&dynid=2026808               Kuopio: one meeting (HTML)
+    GET  ?dyn=rss/meetingitems&show=100           Kuopio: newest agenda items (feed)
 
 No args returns the route index.
+
+### `?dyn=` — Kuopio Dynasty (added 2026-12-07)
+
+Passthrough to the City of Kuopio meeting system for ACI TIKKA's local
+observation. Host is fixed; `dyn` must be one of `meeting_handlers`,
+`meetings`, `meeting`, `rss/meetingitems`, `rss/meetings`; `dynid` and
+`show` must be numeric. `meetings` and `meeting` require `dynid` (Dynasty's
+own `id`, renamed so it cannot collide with other routes). Body is returned
+unchanged with `X-Upstream` and `X-Upstream-Status`; parsing is the caller's
+job. Cached 15 min. Reason: the Claude workspace cannot reach
+`kuopio.oncloudos.com` (CONNECT 403), so TIKKA's parsers could not be tested
+against the real page. An Esityslista becomes a Pöytäkirja when minutes are
+published — the link text, not the URL, carries that distinction.
 
 ### `?edkpath=` takes the path raw — do not URL-encode slashes
 
