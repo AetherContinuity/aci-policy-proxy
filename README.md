@@ -44,7 +44,7 @@ No args returns the route index.
 Passthrough to the City of Kuopio meeting system for ACI TIKKA's local
 observation. Host is fixed; `dyn` must be one of `meeting_handlers`,
 `meetings`, `meeting`, `meetingitem`, `rss/meetingitems`, `rss/meetings`;
-`dynid` must be numeric (`meetingitem`: `<meeting>-<item>`, e.g. `2026737-6`)
+`dynid` is numeric or, for meetings from Dec 2026 on, a meeting GUID such as `8F5E5BFBX4452X4D4AX94EDX65BB570A9960` (`meetingitem`: `<meeting>-<item>`, e.g. `2026737-6`)
 and `show` numeric. `meetings` and `meeting` require `dynid` (Dynasty's
 own `id`, renamed so it cannot collide with other routes). Body is returned
 unchanged with `X-Upstream` and `X-Upstream-Status`; parsing is the caller's
