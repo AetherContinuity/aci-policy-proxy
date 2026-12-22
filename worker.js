@@ -317,7 +317,7 @@ async function fetchFinlex(path, query, accept) {
 
 const INDEX = {
   kuopio: {
-    dyn: '?dyn=meeting_handlers | ?dyn=meetings&dynid=<toimielin> | ?dyn=meeting&dynid=<kokous> | ?dyn=meetingitem&dynid=<kokous>-<asia> | ?dyn=rss/meetingitems&show=100 | ?dyn=rss/meetings&show=30 — Kuopion Dynasty, HTML/syöte sellaisenaan, välimuisti 15 min',
+    dyn: '?dyn=meeting_handlers | ?dyn=meetings&dynid=<toimielin> | ?dyn=meeting&dynid=<kokous|GUID> | ?dyn=meetingitem&dynid=<kokous|GUID>-<asia> | ?dyn=rss/meetingitems&show=100 | ?dyn=rss/meetings&show=30 — Kuopion Dynasty, HTML/syöte sellaisenaan, välimuisti 15 min',
   },
   us: {
     dod: '?dod=FY2027/FY2027_c1.pdf   — DoD Comptroller budjettiasiakirja (PDF/XLSX), polkurajattu',
@@ -473,9 +473,14 @@ async function handle(req) {
         if (!pages.includes(dyn)) throw new Error(`?dyn: vain ${pages.join(', ')}`);
         const id = p.get('dynid') || '';
         const show = p.get('show') || '';
-        // meetingitem: <kokous>-<pykälä>, esim. 2026737-6 (kokousasiasyötteen ja kokoussivun linkit).
-        const idOk = dyn === 'meetingitem' ? /^\d{1,10}-\d{1,4}$/.test(id) : /^\d{0,10}$/.test(id);
-        if (!idOk || !/^\d{0,3}$/.test(show)) throw new Error('?dyn: dynid numeerinen (meetingitem: <kokous>-<asia>), show numeerinen');
+        // Kokous-id on vanhoissa kokouksissa numero (2026737), joulukuusta 2026 alkaen GUID
+        // muodossa 8F5E5BFBX4452X4D4AX94EDX65BB570A9960 (heksaa, X erottimena).
+        // meetingitem: <kokous>-<pykälä>, esim. 2026737-6 tai <GUID>-4.
+        const MEETING = '(?:\\d{1,10}|[0-9A-F]{8}X[0-9A-F]{4}X[0-9A-F]{4}X[0-9A-F]{4}X[0-9A-F]{12})';
+        const idOk = dyn === 'meetingitem' ? new RegExp('^' + MEETING + '-\\d{1,4}$').test(id)
+          : dyn === 'meeting' ? new RegExp('^' + MEETING + '$').test(id)
+          : /^\d{0,10}$/.test(id);
+        if (!idOk || !/^\d{0,3}$/.test(show)) throw new Error('?dyn: dynid numero tai kokous-GUID (meetingitem: <kokous>-<asia>), show numeerinen');
         if ((dyn === 'meetings' || dyn === 'meeting') && !id) throw new Error(`?dyn=${dyn} vaatii dynid=<numero>`);
         // Kirjaimellinen kysely (ei URLSearchParams): rss/-sivun kauttaviiva pysyy koodaamattomana kuten
         // Dynastyn omissa linkeissä. Kaikki arvot on tarkistettu sallilistaa ja numeroita vasten yllä.
